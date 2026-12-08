@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belajar Asyik SD & SMP</title>
+<meta name="claude:search" content="Aplikasi media pembelajaran interaktif untuk SD dan SMP: materi per mata pelajaran, kuis pilihan ganda, dan panel admin untuk tambah, edit, hapus, import, ekspor. Data dari Supabase.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#eef6ff;--card:#fff;--ink:#1d2b53;--mut:#5b6785;--pri:#3b4cca;--acc:#ffc933;--ok:#1f9d5c;--bad:#e24b4b;--line:#d5e0f2}
+@media(prefers-color-scheme:dark){:root{--bg:#111a33;--card:#1b2647;--ink:#eaf0ff;--mut:#a3b0d4;--pri:#7d8cff;--line:#2d3b66}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Nunito,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+h1,h2,h3{font-family:'Baloo 2',system-ui,sans-serif;line-height:1.2;margin:.3em 0}
+header{background:var(--pri);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:1.6rem;font-weight:800}
+header h1 span{background:var(--acc);color:#1d2b53;padding:0 10px;border-radius:8px;transform:rotate(-2deg);display:inline-block}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+button,select,input,textarea{font:inherit;color:inherit}
+.tab{border:2px solid #fff6;background:none;color:#fff;border-radius:999px;padding:4px 16px;cursor:pointer}
+.tab.on{background:#fff;color:var(--pri);font-weight:700}
+main{max-width:1000px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px}
+.mapel{cursor:pointer;text-align:center;transition:transform .15s}
+.mapel:hover,.mapel:focus-visible{transform:translateY(-3px);border-color:var(--pri);outline:none}
+.mapel .i{font-size:2.4rem}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:10px;padding:7px 16px;cursor:pointer;font-weight:700}
+.btn.g{background:none;color:var(--pri);border:2px solid var(--pri)}
+.btn.r{background:var(--bad)}
+.btn:focus-visible,.tab:focus-visible{outline:3px solid var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.opt{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0;cursor:pointer}
+.opt.ok{border-color:var(--ok);background:#1f9d5c26}.opt.no{border-color:var(--bad);background:#e24b4b26}
+.warn{background:var(--acc);color:#1d2b53;padding:10px 16px;border-radius:12px;margin-bottom:14px}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;margin:10px 0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;font-size:.9rem}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,94vw);padding:20px}
+dialog::backdrop{background:#0008}
+label{display:block;font-weight:700;margin-top:10px;font-size:.9rem}
+input,select,textarea{width:100%;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+.mut{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Belajar <span>Asyik</span></h1>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+
+<script>
+/* ====== KONFIGURASI: ganti dengan data proyek Supabase Anda ====== */
+const SUPABASE_URL = 'https://yzhderoyktlsfsmsdhnr.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_secret_t35sDfdq7j2trDwa-JCqgA_AQt4OVDb';
+/* ================================================================= */
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const configured = !SUPABASE_URL.includes('YOUR-');
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+let D = {mapel: [], materi: [], soal: []};
+let S = {jen: 'SD', view: 'belajar', mapel: null, materi: null, adm: 'mapel', user: null, quiz: null};
+
+const T = {
+  mapel: {label: 'Mata Pelajaran', order: 'nama', cols: ['jenjang','kelas','nama','ikon'], f: [
+    ['jenjang','Jenjang','sel',['SD','SMP']], ['kelas','Kelas (1-9)','number'], ['nama','Nama mata pelajaran','text'], ['ikon','Ikon (emoji)','text']]},
+  materi: {label: 'Materi', order: 'urutan', cols: ['mapel_id','judul','urutan'], f: [
+    ['mapel_id','Mata pelajaran','mapel'], ['judul','Judul materi','text'], ['isi','Isi materi','area'],
+    ['video_url','Link video YouTube (opsional)','text'], ['urutan','Urutan tampil','number']]},
+  soal: {label: 'Soal Kuis', order: 'created_at', cols: ['mapel_id','pertanyaan','jawaban'], f: [
+    ['mapel_id','Mata pelajaran','mapel'], ['pertanyaan','Pertanyaan','area'], ['opsi_a','Pilihan A','text'], ['opsi_b','Pilihan B','text'],
+    ['opsi_c','Pilihan C','text'], ['opsi_d','Pilihan D','text'], ['jawaban','Jawaban benar','sel',['A','B','C','D']], ['pembahasan','Pembahasan','area']]}
+};
+
+async function load() {
+  if (!sb) return;
+  for (const t in T) {
+    const {data, error} = await sb.from(t).select('*').order(T[t].order);
+    if (error) toast('Gagal memuat ' + t + ': ' + error.message);
+    D[t] = data || [];
+  }
+}
+function toast(m) { alert(m); }
+const mapelName = id => { const m = D.mapel.find(x => x.id === id); return m ? `${m.nama} (${m.jenjang} ${m.kelas})` : '-'; };
+
+/* ---------- Tampilan utama ---------- */
+function render() {
+  const tabs = [['belajar','Belajar'],['kuis','Kuis'],['admin','Admin']];
+  $('#nav').innerHTML = ['SD','SMP'].map(j => `<button class="tab ${S.jen===j?'on':''}" data-j="${j}">${j}</button>`).join('') +
+    tabs.map(([k,l]) => `<button class="tab ${S.view===k?'on':''}" data-v="${k}">${l}</button>`).join('');
+  document.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { S.jen = b.dataset.j; S.mapel = S.materi = S.quiz = null; render(); });
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { S.view = b.dataset.v; S.mapel = S.materi = S.quiz = null; render(); });
+  const warn = configured ? '' : '<div class="warn">Isi SUPABASE_URL dan SUPABASE_ANON_KEY di index.html agar data tampil. Lihat panduan instalasi.</div>';
+  $('#app').innerHTML = warn;
+  ({belajar: viewBelajar, kuis: viewKuis, admin: viewAdmin})[S.view]();
+}
+function mapelCards(onPick) {
+  const list = D.mapel.filter(m => m.jenjang === S.jen);
+  if (!list.length) return $('#app').insertAdjacentHTML('beforeend', `<p class="mut">Belum ada mata pelajaran ${S.jen}. Tambahkan lewat menu Admin.</p>`);
+  $('#app').insertAdjacentHTML('beforeend', `<h2>Pilih mata pelajaran ${S.jen}</h2><div class="grid">${list.map(m =>
+    `<div class="card mapel" tabindex="0" data-id="${m.id}"><div class="i">${esc(m.ikon||'📘')}</div><h3>${esc(m.nama)}</h3><div class="mut">Kelas ${m.kelas}</div></div>`).join('')}</div>`);
+  document.querySelectorAll('.mapel').forEach(c => { c.onclick = () => onPick(c.dataset.id); c.onkeydown = e => e.key === 'Enter' && onPick(c.dataset.id); });
+}
+function ytEmbed(u) {
+  const m = String(u||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
+  return m ? `<iframe src="https://www.youtube.com/embed/${m[1]}" allowfullscreen title="Video materi"></iframe>` : '';
+}
+function viewBelajar() {
+  if (!S.mapel) return mapelCards(id => { S.mapel = id; render(); });
+  const items = D.materi.filter(x => x.mapel_id === S.mapel);
+  const open = S.materi && items.find(x => x.id === S.materi);
+  $('#app').insertAdjacentHTML('beforeend', `<button class="btn g" id="back">← Kembali</button><h2>${esc(mapelName(S.mapel))}</h2>` + (open
+    ? `<div class="card"><h3>${esc(open.judul)}</h3>${ytEmbed(open.video_url)}<div>${esc(open.isi).replace(/\n/g,'<br>')}</div></div>`
+    : (items.length ? items.map(x => `<div class="card mapel" tabindex="0" data-m="${x.id}" style="margin:8px 0;text-align:left"><h3>${esc(x.judul)}</h3></div>`).join('') : '<p class="mut">Belum ada materi untuk pelajaran ini.</p>')));
+  $('#back').onclick = () => { if (S.materi) S.materi = null; else S.mapel = null; render(); };
+  document.querySelectorAll('[data-m]').forEach(c => { c.onclick = () => { S.materi = c.dataset.m; render(); }; c.onkeydown = e => e.key === 'Enter' && c.click(); });
+}
+
+/* ---------- Kuis ---------- */
+function viewKuis() {
+  if (!S.mapel) return mapelCards(id => {
+    const list = D.soal.filter(s => s.mapel_id === id).sort(() => Math.random() - .5).slice(0, 10);
+    S.mapel = id; S.quiz = {list, i: 0, skor: 0, jawab: null}; render();
+  });
+  const q = S.quiz, back = '<button class="btn g" id="back">← Kembali</button>';
+  if (!q.list.length) { $('#app').insertAdjacentHTML('beforeend', back + '<p class="mut">Belum ada soal untuk pelajaran ini.</p>'); }
+  else if (q.i >= q.list.length) {
+    $('#app').insertAdjacentHTML('beforeend', back + `<div class="card"><h2>Selesai! 🎉</h2><p>Skor kamu: <b>${q.skor} dari ${q.list.length}</b> (${Math.round(q.skor/q.list.length*100)})</p><button class="btn" id="again">Ulangi kuis</button></div>`);
+    $('#again').onclick = () => { q.list.sort(() => Math.random() - .5); Object.assign(q, {i: 0, skor: 0, jawab: null}); render(); };
+  } else {
+    const s = q.list[q.i];
+    $('#app').insertAdjacentHTML('beforeend', back + `<div class="card"><div class="mut">Soal ${q.i+1} dari ${q.list.length}</div><h3>${esc(s.pertanyaan)}</h3>` +
+      ['A','B','C','D'].map(k => { const t = s['opsi_' + k.toLowerCase()]; if (!t) return '';
+        const cls = q.jawab ? (k === s.jawaban ? 'ok' : (k === q.jawab ? 'no' : '')) : '';
+        return `<button class="opt ${cls}" data-k="${k}" ${q.jawab ? 'disabled' : ''}><b>${k}.</b> ${esc(t)}</button>`; }).join('') +
+      (q.jawab ? `<p>${q.jawab === s.jawaban ? '✅ Benar!' : '❌ Belum tepat.'} ${esc(s.pembahasan || '')}</p><button class="btn" id="next">Lanjut</button>` : '') + '</div>');
+    document.querySelectorAll('.opt').forEach(b => b.onclick = () => { q.jawab = b.dataset.k; if (q.jawab === s.jawaban) q.skor++; render(); });
+    if (q.jawab) $('#next').onclick = () => { q.i++; q.jawab = null; render(); };
+  }
+  $('#back').onclick = () => { S.mapel = S.quiz = null; render(); };
+}
+
+/* ---------- Admin: CRUD + Import/Ekspor ---------- */
+function viewAdmin() {
+  if (!sb) return;
+  if (!S.user) {
+    $('#app').insertAdjacentHTML('beforeend', `<div class="card" style="max-width:380px"><h2>Masuk Admin</h2>
+      <label>Email</label><input id="em" type="email" autocomplete="username"><label>Kata sandi</label><input id="pw" type="password" autocomplete="current-password">
+      <div class="row"><button class="btn" id="login">Masuk</button></div></div>`);
+    $('#login').onclick = async () => {
+      const {error} = await sb.auth.signInWithPassword({email: $('#em').value, password: $('#pw').value});
+      if (error) toast('Gagal masuk: ' + error.message);
+    };
+    return;
+  }
+  const t = T[S.adm], rows = D[S.adm];
+  $('#app').insertAdjacentHTML('beforeend', `<div class="row">${Object.keys(T).map(k => `<button class="btn ${S.adm===k?'':'g'}" data-a="${k}">${T[k].label}</button>`).join('')}
+    <span style="flex:1"></span><button class="btn g" id="out">Keluar</button></div>
+    <div class="row"><button class="btn" id="add">+ Tambah</button><button class="btn g" id="exj">Ekspor JSON</button><button class="btn g" id="exc">Ekspor CSV</button>
+    <label class="btn g" style="margin:0;display:inline-block">Import CSV/JSON<input id="imp" type="file" accept=".csv,.json" hidden></label></div>
+    <div class="card tw"><table><tr>${t.cols.map(c => `<th>${c.replace('_id','')}</th>`).join('')}<th>Aksi</th></tr>
+    ${rows.map(r => `<tr>${t.cols.map(c => `<td>${esc(c === 'mapel_id' ? mapelName(r[c]) : String(r[c] ?? '').slice(0, 80))}</td>`).join('')}
+    <td><button class="btn g" data-e="${r.id}">Edit</button> <button class="btn r" data-d="${r.id}">Hapus</button></td></tr>`).join('') || `<tr><td colspan="9" class="mut">Belum ada data. Klik Tambah atau Import.</td></tr>`}</table></div>`);
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { S.adm = b.dataset.a; render(); });
+  document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => form(rows.find(r => r.id === b.dataset.e)));
+  document.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
+    if (!confirm('Hapus data ini? Tindakan tidak bisa dibatalkan.')) return;
+    const {error} = await sb.from(S.adm).delete().eq('id', b.dataset.d);
+    if (error) return toast(error.message); await load(); render();
+  });
+  $('#add').onclick = () => form(null);
+  $('#out').onclick = () => sb.auth.signOut();
+  $('#exj').onclick = () => download(S.adm + '.json', JSON.stringify(exportRows(), null, 2), 'application/json');
+  $('#exc').onclick = () => download(S.adm + '.csv', toCSV(exportRows()), 'text/csv');
+  $('#imp').onchange = importFile;
+}
+function form(row) {
+  const t = T[S.adm], d = $('#dlg');
+  d.innerHTML = `<h2>${row ? 'Edit' : 'Tambah'} ${t.label}</h2><form id="fm" method="dialog">` + t.f.map(([k, l, type, opts]) => {
+    const v = row ? row[k] ?? '' : '';
+    const el = type === 'area' ? `<textarea name="${k}" rows="5">${esc(v)}</textarea>`
+      : type === 'sel' ? `<select name="${k}">${opts.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`
+      : type === 'mapel' ? `<select name="${k}" required>${D.mapel.map(m => `<option value="${m.id}" ${m.id === v ? 'selected' : ''}>${esc(mapelName(m.id))}</option>`).join('')}</select>`
+      : `<input name="${k}" type="${type}" value="${esc(v)}" ${k === 'nama' || k === 'judul' ? 'required' : ''}>`;
+    return `<label>${l}</label>${el}`;
+  }).join('') + `<div class="row"><button class="btn" value="ok">Simpan</button><button class="btn g" value="x" formnovalidate>Batal</button></div></form>`;
+  d.showModal();
+  $('#fm').onsubmit = async e => {
+    if (e.submitter.value === 'x') return;
+    const obj = {};
+    t.f.forEach(([k,,type]) => { const v = new FormData(e.target).get(k); obj[k] = type === 'number' ? (v === '' ? null : Number(v)) : (v === '' ? null : v); });
+    const {error} = row ? await sb.from(S.adm).update(obj).eq('id', row.id) : await sb.from(S.adm).insert(obj);
+    if (error) return toast('Gagal menyimpan: ' + error.message);
+    await load(); render();
+  };
+}
+function exportRows() {
+  return D[S.adm].map(r => {
+    const o = {};
+    if (S.adm !== 'mapel') { const m = D.mapel.find(x => x.id === r.mapel_id) || {}; Object.assign(o, {jenjang: m.jenjang, kelas: m.kelas, mapel: m.nama}); }
+    T[S.adm].f.forEach(([k]) => { if (k !== 'mapel_id') o[k] = r[k]; });
+    return o;
+  });
+}
+function toCSV(rows) {
+  if (!rows.length) return '';
+  const h = Object.keys(rows[0]), q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  return '\ufeff' + [h.join(','), ...rows.map(r => h.map(k => q(r[k])).join(','))].join('\r\n');
+}
+function parseCSV(txt) {
+  const rows = []; let r = [], c = '', inq = false;
+  txt = txt.replace(/^\ufeff/, '');
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (inq) { if (ch === '"') { if (txt[i+1] === '"') { c += '"'; i++; } else inq = false; } else c += ch; }
+    else if (ch === '"') inq = true;
+    else if (ch === ',') { r.push(c); c = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && txt[i+1] === '\n') i++; r.push(c); c = ''; if (r.some(x => x !== '')) rows.push(r); r = []; }
+    else c += ch;
+  }
+  if (c || r.length) { r.push(c); rows.push(r); }
+  const h = rows.shift() || [];
+  return rows.map(x => Object.fromEntries(h.map((k, i) => [k.trim(), x[i] ?? ''])));
+}
+function download(name, text, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+async function importFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const txt = await file.text();
+    const raw = file.name.endsWith('.json') ? JSON.parse(txt) : parseCSV(txt);
+    const t = T[S.adm], out = [];
+    for (const r of raw) {
+      const o = {};
+      for (const [k,, type] of t.f) {
+        if (k === 'mapel_id') continue;
+        const v = r[k]; o[k] = v === undefined || v === '' || v === null ? null : (type === 'number' ? Number(v) : v);
+      }
+      if (S.adm !== 'mapel') {
+        const m = D.mapel.find(x => x.nama === r.mapel && x.jenjang === r.jenjang && (!r.kelas || String(x.kelas) === String(r.kelas)));
+        if (!m) throw new Error(`Mapel "${r.mapel}" (${r.jenjang} kelas ${r.kelas}) belum ada. Import Mata Pelajaran lebih dulu.`);
+        o.mapel_id = m.id;
+      }
+      out.push(o);
+    }
+    if (!out.length) throw new Error('File kosong.');
+    const {error} = await sb.from(S.adm).insert(out);
+    if (error) throw error;
+    toast(out.length + ' data berhasil diimport.'); await load(); render();
+  } catch (err) { toast('Import gagal: ' + err.message); }
+  e.target.value = '';
+}
+
+/* ---------- Mulai ---------- */
+if (sb) sb.auth.onAuthStateChange((_, s) => { S.user = s ? s.user : null; if (S.view === 'admin') render(); });
+load().then(render);
+render();
+</script>
+</body>
+</html>
